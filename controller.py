@@ -1,5 +1,6 @@
 import os
 import sys
+import requests
 from dotenv import load_dotenv
 
 import auth
@@ -31,7 +32,11 @@ def _setup_and_login():
         webhook_url = discord_webhook_url
 
     auth_ctrl = auth.AuthController()
-    auth_ctrl.login(username, password)
+    try:
+        auth_ctrl.login(username, password)
+    except (auth.LoginError, requests.RequestException) as e:
+        notification.Notification().send_login_failure_message(e, webhook_url)
+        raise
 
     return auth_ctrl, username, webhook_url
 

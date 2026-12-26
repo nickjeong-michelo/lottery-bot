@@ -3,6 +3,9 @@ import requests
 import re
 
 class Notification:
+    def send_login_failure_message(self, error: Exception, webhook_url: str) -> None:
+        self._send_discord_webhook(webhook_url, f"동행복권 로그인 실패 (`{error}`)")
+
     def send_lotto_buying_message(self, body: dict, webhook_url: str) -> None:
         result = body.get("result", {})
         if result.get("resultMsg", "FAILURE").upper() != "SUCCESS":  

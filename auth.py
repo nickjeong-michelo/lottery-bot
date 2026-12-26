@@ -4,12 +4,17 @@ import requests
 import json
 import base64
 import binascii
+import re
 import time
 from Crypto.PublicKey import RSA
 from Crypto.Cipher import PKCS1_v1_5
 from HttpClient import HttpClientSingleton
 
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+class LoginError(Exception):
+    """동행복권이 로그인을 거절했다. 메시지는 사이트가 준 이유다."""
+
 
 class AuthController:
     _REQ_HEADERS = {
@@ -146,6 +151,7 @@ class AuthController:
             headers=headers,
             data=data,
         )
+        self._raise_if_rejected(res)
         
         new_jsessionid = self._get_j_session_id_from_response(res)
         if new_jsessionid:
@@ -157,6 +163,15 @@ class AuthController:
              print(f"[Warning] Failed to check main page after login: {e}")
              
         return res
+
+    def _raise_if_rejected(self, res: requests.Response) -> None:
+        # 사이트는 로그인을 거절해도 HTTP 200으로 로그인 페이지를 돌려주고, 이유는 페이지 스크립트의 errorMessage에만 담는다.
+        found = re.search(r"const errorMessage = '((?:\\.|[^'\\])*)'", res.text)
+        reason = re.sub(r"<[^>]+>", " ", found.group(1)).strip() if found else ""
+        if reason:
+            raise LoginError(reason)
+        if re.search(r"const isLoggedIn = false\b", res.text):
+            raise LoginError(f"사이트가 이유를 주지 않음 (응답 주소: {res.url})")
 
     def _update_auth_cred(self, j_session_id: str) -> None:
         assert isinstance(j_session_id, str)
